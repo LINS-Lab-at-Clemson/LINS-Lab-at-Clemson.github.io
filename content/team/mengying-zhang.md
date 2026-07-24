@@ -5,6 +5,7 @@ role = "Ph.D. Student"
 group = "current"
 weight = 100
 image = "/images/team/mengying-zhang.jpg"
+links = [ { label = "Email", url = "mailto:mengyiz@clemson.edu" } ]
 +++
 
 Before joining Clemson University, Mengying earned her M.S. in Applied Statistics from Beijing Normal University. 
