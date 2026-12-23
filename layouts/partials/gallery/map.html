@@ -5,10 +5,8 @@
   <div class="atlas" tabindex="0" role="region" aria-label="{{ if $studies }}Study areas{{ else }}Event map{{ end }}" aria-describedby="map-help">
     <svg class="atlas-land" aria-hidden="true" width="100%" height="100%">
       <use href="{{ $map.RelPermalink }}#boundaries"/>
-      {{ if $studies }}
-        <use href="{{ $map.RelPermalink }}#boundaries" x="-36000"/>
-        <use href="{{ $map.RelPermalink }}#boundaries" x="36000"/>
-      {{ end }}
+      <use href="{{ $map.RelPermalink }}#boundaries" x="-36000"/>
+      <use href="{{ $map.RelPermalink }}#boundaries" x="36000"/>
     </svg>
     <svg class="atlas-lines" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="atlas-pins"></div>

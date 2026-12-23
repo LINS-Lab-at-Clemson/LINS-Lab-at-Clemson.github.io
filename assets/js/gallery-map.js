@@ -45,6 +45,12 @@ function place(pin, x, y, width, height, occupied, points) {
   return best;
 }
 
+// Use the same side of the date line when measuring and drawing a pin.
+function longitudeOffset(x, origin) {
+  const delta = x - origin;
+  return delta - world * Math.round(delta / world);
+}
+
 // Center a collection spanning the international date line on its shortest arc.
 function longitudeBounds(xs) {
   xs.sort((a, b) => a - b);
@@ -84,12 +90,12 @@ export function createMap(atlas, albums, openAlbum, groupStudies) {
 
   function draw() {
     frame = null;
-    // Center the drawing along any axis where the entire world is in view.
     const halfWidth = width / (2 * scale);
     const halfHeight = height / (2 * scale);
-    if (groupStudies) center.x = ((center.x % world) + world) % world;
-    else center.x = halfWidth > world / 2 ? world / 2 : clamp(center.x, halfWidth, world - halfWidth);
-    center.y = halfHeight > world / 2 ? world / 2 : clamp(center.y, halfHeight, world - halfHeight);
+    center.x = ((center.x % world) + world) % world;
+    if (camera !== 'latest') {
+      center.y = halfHeight > world / 2 ? world / 2 : clamp(center.y, halfHeight, world - halfHeight);
+    }
     land.setAttribute('viewBox', [center.x - halfWidth, center.y - halfHeight, halfWidth * 2, halfHeight * 2].join(' '));
 
     const occupied = tools.filter(el => !el.hidden).map(el => ({
@@ -97,9 +103,7 @@ export function createMap(atlas, albums, openAlbum, groupStudies) {
     }));
     const points = [];
     for (const pin of pins) {
-      let dx = pin.x - center.x;
-      if (groupStudies) dx -= world * Math.round(dx / world);
-      const x = dx * scale + width / 2;
+      const x = longitudeOffset(pin.x, center.x) * scale + width / 2;
       const y = (pin.y - center.y) * scale + height / 2;
       const visible = !pin.album.hidden && x >= 0 && x <= width && y >= 0 && y <= height;
       pin.button.style.visibility = pin.line.style.visibility = pin.dot.style.visibility = visible ? '' : 'hidden';
@@ -138,18 +142,34 @@ export function createMap(atlas, albums, openAlbum, groupStudies) {
 
   function fit(mode) {
     camera = mode;
-    if (!atlas.clientWidth || !active().length) return;
-    const all = mode === 'all';
-    const xs = active().map(pin => pin.x);
-    const ys = active().map(pin => pin.y);
-    const [left, right] = groupStudies ? longitudeBounds(xs) : [Math.min(...xs), Math.max(...xs)];
+    const visible = active();
+    if (!atlas.clientWidth || !visible.length) return;
+    if (mode === 'latest') {
+      // Albums are newest first. Keep the latest dot centered and reserve space
+      // for each photo stack, even if all the other events are on one side.
+      const { x, y } = visible[0];
+      center = { x, y };
+      scale = Math.min((width - 28) / 1480, (height - 180) / 1100, 0.65);
+      for (const pin of visible) {
+        const dx = Math.abs(longitudeOffset(pin.x, x));
+        const dy = pin.y - y;
+        const roomX = Math.max(20, (width - pin.width) / 2 - 12);
+        const roomY = height / 2 - (dy < 0 ? pin.height + 40 : 36);
+        if (dx) scale = Math.min(scale, roomX / dx);
+        if (dy) scale = Math.min(scale, roomY / Math.abs(dy));
+      }
+      minScale = Math.min(minScale, scale);
+      update();
+      return;
+    }
+    const [left, right] = longitudeBounds(visible.map(pin => pin.x));
+    const ys = visible.map(pin => pin.y);
     const top = Math.min(...ys), bottom = Math.max(...ys);
-    const x = all ? (left + right) / 2 : pins[0].x;
-    const y = all ? (top + bottom) / 2 : pins[0].y;
-    const initial = Math.min((width - 28) / 1480, (height - 180) / 1100);
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
     const padding = groupStudies ? Math.min(width * 0.34, 284) : 40;
     const fitScale = Math.min((width - padding) / (right - left), (height - 180) / (bottom - top));
-    scale = clamp(all ? fitScale : initial, minScale, groupStudies ? 0.38 : 0.65);
+    scale = clamp(fitScale, minScale, groupStudies ? 0.38 : 0.65);
     center = { x, y: y - (width < 600 ? 30 : 62) / scale };
     update();
   }

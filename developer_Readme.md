@@ -89,7 +89,7 @@ lakeshore = "Lake Hartwell seen from the picnic area"
 We gathered at Lake Hartwell to welcome new students to the lab.
 ```
 
-- Set `date` to the first day (YYYY-MM-DD). For a multi-day event, add `endDate = "2025-10-05"` directly below it. The newest mapped event determines the opening view.
+- Set `date` to the first day (YYYY-MM-DD). For a multi-day event, add `endDate = "2025-10-05"` directly below it. The map opens centered on the newest mapped event, zoomed to show all events. **Latest event** restores this view; **Fit all events** centers the group.
 - Use the place name for `location` and decimal coordinates for the map. West longitudes and south latitudes are negative. Events without coordinates still appear in **Date**.
 - Use JPG, JPEG, PNG or WebP photos you have permission to share. Match the cover filename exactly. The other photos follow in filename order. Without a cover, the first file is used. Folders without photos are skipped.
 - The paragraph below the second `+++` is the description. Optional `[alt]` and `[credits]` tables use filenames without extensions as keys. Credits can include Markdown links.
