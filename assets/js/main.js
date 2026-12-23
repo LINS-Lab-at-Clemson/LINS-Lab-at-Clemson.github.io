@@ -51,6 +51,7 @@ function filterPublications() {
   });
 
   if (emptyState) emptyState.hidden = visibleCount !== 0;
+  document.dispatchEvent(new Event('publications-filtered'));
 }
 
 if (publicationSearch) publicationSearch.addEventListener('input', filterPublications);

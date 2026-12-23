@@ -1,20 +1,45 @@
+{{ define "head" }}
+  {{ $styles := slice (resources.Get "css/gallery.css") (resources.Get "css/publications.css") | resources.Concat "css/publication-map.css" | minify | fingerprint }}
+  <link rel="stylesheet" href="{{ $styles.RelPermalink }}">
+{{ end }}
+
 {{ define "main" }}
-<section class="publications-section shell">
+{{ $papers := where .Pages "Params.peer_reviewed_journal" true }}
+{{ $years := $papers.GroupByParam "year" "desc" }}
+<section class="publications-section shell gallery" aria-label="Peer-reviewed journal publications">
   <div class="publication-tools">
     <div class="publication-search">
       <label for="publication-search">Search publications</label>
-      <input id="publication-search" type="search" placeholder="Search title, author, or journal…" data-publication-search>
+      <input id="publication-search" type="search" placeholder="Search title, author, journal, or place…" data-publication-search>
     </div>
     <div class="year-filters" aria-label="Filter publications by year">
       <button class="year-filter is-active" type="button" data-year-filter="all">All</button>
-      {{ range (.Pages.GroupByParam "year" "desc") }}
+      {{ range $years }}
         <button class="year-filter" type="button" data-year-filter="{{ .Key }}">{{ .Key }}</button>
       {{ end }}
     </div>
+    <div class="project-view-controls" role="group" aria-label="Publication view" hidden>
+      <button class="project-view-button" type="button" data-view="list" aria-pressed="true">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5h13M8 12h13M8 19h13M3 5h.5M3 12h.5M3 19h.5"/></svg>
+        List
+      </button>
+      <button class="project-view-button" type="button" data-view="map" aria-pressed="false">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
+        Map
+      </button>
+    </div>
   </div>
 
+  <div id="study-view" hidden>
+    {{ partial "gallery/map.html" . }}
+    {{ if where $papers "Params.geocoded_by" "!=" nil }}
+      <p class="study-credit">Additional locations from <a href="https://open-meteo.com/en/docs/geocoding-api">Open-Meteo</a> and <a href="https://www.geonames.org/">GeoNames</a>.</p>
+    {{ end }}
+    <div class="study-index"></div>
+    {{ partial "gallery/viewer.html" . }}
+  </div>
   <div class="publication-groups">
-    {{ range (.Pages.GroupByParam "year" "desc") }}
+    {{ range $years }}
       <section class="publication-group" data-publication-group>
         <h2 class="publication-year">{{ .Key }}</h2>
         <div class="publication-list">
@@ -25,6 +50,7 @@
                 <h2>{{ $publication.Title }}</h2>
                 <p class="publication-authors">{{ $publication.Params.authors }}</p>
                 <p class="publication-venue">{{ $publication.Params.venue }}</p>
+                {{ partial "publications/study.html" $publication }}
                 {{ $abstractID := printf "abstract-%v-%d" $publication.Params.year $index | urlize }}
                 {{ if or $publication.Params.doi $publication.Params.pdf $publication.Params.links $publication.Params.abstract }}
                   <div class="publication-links">
@@ -60,5 +86,7 @@
     {{ end }}
   </div>
   <p class="publication-empty" data-publication-empty hidden>No publications match that search.</p>
+  {{ $script := resources.Get "js/publications.js" | js.Build (dict "minify" true) | fingerprint }}
+  <script src="{{ $script.RelPermalink }}" defer></script>
 </section>
 {{ end }}

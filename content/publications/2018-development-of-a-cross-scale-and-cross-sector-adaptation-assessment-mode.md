@@ -1,6 +1,8 @@
 +++
 title = "Development of a cross-scale and cross-sector adaptation assessment model integrating agriculture and water resources fields: A case study of regional to local scale"
 year = 2018
+peer_reviewed_journal = false
+draft = true
 weight = 20
 authors = "Chung-Yi Lin, Zun-Lin Wang, Jung Huang, Bing-Chen Jhong, and Ching-pin Tung"
 doi = "10.1002/essoar.10500222.1"

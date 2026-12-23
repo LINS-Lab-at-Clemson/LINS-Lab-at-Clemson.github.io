@@ -1,13 +1,19 @@
 {{ $map := resources.Get "maps/boundaries.svg" | fingerprint }}
+{{ $studies := eq .Section "publications" }}
+{{ $label := cond $studies "studies" "events" }}
 <div class="gallery-map" hidden>
-  <div class="atlas" tabindex="0" role="region" aria-label="Event map" aria-describedby="map-help">
+  <div class="atlas" tabindex="0" role="region" aria-label="{{ if $studies }}Study areas{{ else }}Event map{{ end }}" aria-describedby="map-help">
     <svg class="atlas-land" aria-hidden="true" width="100%" height="100%">
       <use href="{{ $map.RelPermalink }}#boundaries"/>
+      {{ if $studies }}
+        <use href="{{ $map.RelPermalink }}#boundaries" x="-36000"/>
+        <use href="{{ $map.RelPermalink }}#boundaries" x="36000"/>
+      {{ end }}
     </svg>
     <svg class="atlas-lines" aria-hidden="true" width="100%" height="100%"></svg>
     <div class="atlas-pins"></div>
     <div class="atlas-tools">
-      <button type="button" data-map-action="all" title="Fit all events" aria-label="Fit all events">
+      <button type="button" data-map-action="all" title="Fit all {{ $label }}" aria-label="Fit all {{ $label }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/></svg>
       </button>
       <button type="button" data-map-action="in" aria-label="Zoom in" title="Zoom in">
@@ -17,13 +23,13 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg>
       </button>
     </div>
-    <button class="atlas-latest" type="button" data-map-action="latest">
+    {{ if not $studies }}<button class="atlas-latest" type="button" data-map-action="latest">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/><circle cx="12" cy="12" r="1"/></svg>
       Latest event
-    </button>
+    </button>{{ end }}
   </div>
   <div class="atlas-caption">
-    <span id="map-help">Drag to move · Scroll or pinch to zoom</span>
+    <span id="map-help">{{ if $studies }}Select a stack to read · {{ end }}Drag to move · Scroll or pinch to zoom</span>
     <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>
   </div>
 </div>

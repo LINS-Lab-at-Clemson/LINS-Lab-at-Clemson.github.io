@@ -1,0 +1,32 @@
+{{ $places := slice }}
+{{ range .Params.studies }}
+  {{ with index hugo.Data.study_areas . }}
+    {{ $places = $places | append . }}
+  {{ else }}
+    {{ errorf "Unknown study area %q in %s" . $.File.Path }}
+  {{ end }}
+{{ end }}
+{{ range .Params.locations }}{{ $places = $places | append . }}{{ end }}
+{{ if $places }}
+  <p class="study-places">
+    {{ range $i, $place := $places }}{{ if $i }} · {{ end }}<span data-place data-lat="{{ .latitude }}" data-lon="{{ .longitude }}" data-region="{{ .region }}" data-scope="{{ .scope }}">{{ .name }}</span>{{ end }}
+  </p>
+{{ end }}
+<template class="study-figure">
+  {{ with .Params.figure }}
+    {{ $resource := resources.Get (printf "publications/%s" .) }}
+    {{ if not $resource }}{{ errorf "Missing study figure %q in %s" . $.File.Path }}{{ end }}
+    {{ $full := $resource }}
+    {{ $thumb := $resource }}
+    {{ if ne (path.Ext .) ".svg" }}
+      {{ $thumb = $resource.Fit "360x270 webp q86" }}
+      {{ $full = $resource.Fit "1920x1600 webp q92" }}
+    {{ end }}
+    <img src="{{ $thumb.RelPermalink }}" data-full="{{ $full.RelPermalink }}" alt="{{ $.Params.figure_caption | default $.Title }}" draggable="false">
+    <div class="study-credit">
+      {{ with $.Params.figure_caption }}<p>{{ . }}</p>{{ end }}
+      {{ with $.Params.figure_source }}<a href="{{ . }}" target="_blank" rel="noopener">{{ $.Params.figure_credit | default "Figure source" }}</a>{{ end }}
+      {{ with $.Params.figure_license }} · <a href="{{ . }}" target="_blank" rel="noopener">CC BY 4.0</a>{{ end }}
+    </div>
+  {{ end }}
+</template>

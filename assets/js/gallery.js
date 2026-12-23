@@ -1,10 +1,10 @@
+import { revealViewer, wireViewer } from './viewer.js';
 import { createMap } from './gallery-map.js';
 
 const gallery = document.querySelector('.gallery');
 const albums = [...gallery.querySelectorAll('.album')];
 const viewer = gallery.querySelector('.album-viewer');
 const details = viewer.querySelector('.viewer-details');
-const stage = viewer.querySelector('.viewer-stage');
 const photo = viewer.querySelector('.viewer-photo');
 const previous = viewer.querySelector('.viewer-prev');
 const next = viewer.querySelector('.viewer-next');
@@ -37,17 +37,8 @@ function openAlbum(album, trigger) {
   previous.hidden = next.hidden = position.hidden = thumbs.length < 2;
   details.querySelector('.album-strip').hidden = thumbs.length < 2;
   showPhoto(0);
-  viewer.showModal();
-  viewer.scrollTop = viewer.querySelector('.viewer-info').scrollTop = 0;
-
+  revealViewer(viewer, origin);
   if (!reducedMotion.matches) {
-    const target = viewer.getBoundingClientRect();
-    const x = origin.left + origin.width / 2 - target.left - target.width / 2;
-    const y = origin.top + origin.height / 2 - target.top - target.height / 2;
-    viewer.animate([
-      { transform: `translate(${x}px, ${y}px) scale(${origin.width / target.width}) rotate(-3deg)`, opacity: 0.6 },
-      { transform: 'none', opacity: 1 }
-    ], { duration: 370, easing: 'cubic-bezier(.16, .85, .25, 1)' });
     thumbs.slice(0, 8).forEach((thumb, i) => thumb.animate([
       { transform: 'translate(-32px, 15px) rotate(-12deg)', opacity: 0 },
       { transform: 'none', opacity: 1 }
@@ -55,26 +46,7 @@ function openAlbum(album, trigger) {
   }
 }
 
-previous.addEventListener('click', () => showPhoto(current - 1));
-next.addEventListener('click', () => showPhoto(current + 1));
-viewer.addEventListener('keydown', (event) => {
-  if (event.key === 'ArrowLeft') showPhoto(current - 1);
-  if (event.key === 'ArrowRight') showPhoto(current + 1);
-});
-let touchStart;
-stage.addEventListener('touchstart', (event) => {
-  touchStart = event.touches.length === 1 ? event.touches[0] : null;
-}, { passive: true });
-stage.addEventListener('touchend', (event) => {
-  if (!touchStart) return;
-  const dx = event.changedTouches[0].clientX - touchStart.clientX;
-  const dy = event.changedTouches[0].clientY - touchStart.clientY;
-  if (Math.abs(dx) > Math.max(45, Math.abs(dy))) showPhoto(current - Math.sign(dx));
-});
-viewer.querySelector('.viewer-close').addEventListener('click', () => viewer.close());
-viewer.addEventListener('click', (event) => {
-  if (event.target === viewer) viewer.close();
-});
+wireViewer(viewer, delta => showPhoto(current + delta));
 viewer.addEventListener('close', () => photo.removeAttribute('src'));
 
 for (const album of albums) {

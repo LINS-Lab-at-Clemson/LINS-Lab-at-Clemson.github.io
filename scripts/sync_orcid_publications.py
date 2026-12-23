@@ -10,6 +10,7 @@ import json
 import os
 import re
 import sys
+import tomllib
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -18,11 +19,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
+if __name__ == "__main__" and not __package__:
+    import publication_map
+else:
+    from scripts import publication_map
+
 
 ORCID_API = "https://pub.orcid.org/v3.0"
 ORCID_TOKEN_URL = "https://orcid.org/oauth/token"
 CROSSREF_API = "https://api.crossref.org/works"
 USER_AGENT = "LINS-Lab-publication-sync/1.0 (mailto:chungyl@clemson.edu)"
+JOURNALS = tomllib.loads((Path(__file__).parents[1] / "data/reviewed_journals.toml").read_text())
+REVIEWED_ISSNS = {issn for values in JOURNALS.values() for issn in values}
 
 
 class TextExtractor(HTMLParser):
@@ -137,7 +145,8 @@ def external_id_value(data: dict[str, Any], kind: str) -> str:
 
 
 def select_work_summary(group: dict[str, Any]) -> dict[str, Any]:
-    summaries = group.get("work-summary") or []
+    # An ORCID group may include a preprint and its version of record.
+    summaries = [s for s in group.get("work-summary") or [] if s.get("type") == "journal-article"]
     if not summaries:
         return {}
 
@@ -164,10 +173,11 @@ def fetch_orcid_works(orcid_id: str, token: str) -> list[dict[str, Any]]:
         summary = select_work_summary(group)
         if not summary:
             continue
-        doi = external_id_value(summary, "doi") or external_id_value(group, "doi")
+        doi = external_id_value(summary, "doi")
         works.append(
             {
                 "put_code": str(summary.get("put-code", "")),
+                "type": summary["type"],
                 "doi": normalize_doi(doi) if doi else "",
                 "title": nested_value(summary, "title", "title", "value"),
                 "journal": nested_value(summary, "journal-title", "value"),
@@ -197,6 +207,22 @@ def fetch_crossref(doi: str) -> dict[str, Any]:
     except RuntimeError as error:
         print(f"Warning: Crossref lookup failed for {doi}: {error}", file=sys.stderr)
         return {}
+
+
+def journal_issns(doi: str, record: dict[str, Any]) -> set[str]:
+    """Require a journal version of record, not just a DOI or an ORCID label."""
+    if record.get("type") != "journal-article" or normalize_doi(record.get("DOI") or "") != doi:
+        return set()
+    venue = clean_text((record.get("container-title") or [""])[0])
+    title = clean_text((record.get("title") or [""])[0])
+    if not venue or re.search(r"\b(?:preprints?|archive|repository|arxiv|ssrn|theses|dissertations?)\b", venue, re.I):
+        return set()
+    if not title or re.match(
+        r"^(?:editorial|erratum|corrigendum|correction|retraction|retracted|withdrawn|"
+        r"book review|letter to the editor|publisher.s note|expression of concern)\b", title, re.I
+    ):
+        return set()
+    return {s.upper() for s in record.get("ISSN") or [] if re.fullmatch(r"\d{4}-\d{3}[\dxX]", s)}
 
 
 def format_authors(authors: list[dict[str, Any]]) -> str:
@@ -274,11 +300,16 @@ def scan_existing(publications_dir: Path) -> tuple[set[str], set[str], set[str]]
         if path.name == "_index.md":
             continue
         text = path.read_text(encoding="utf-8")
+        # An excluded preprint can share both title and ORCID put-code with
+        # a later journal article. Deduplicate such records by DOI only.
+        excluded = re.search(r"^peer_reviewed_journal\s*=\s*false\b", text, re.MULTILINE)
         doi_match = re.search(r'^doi\s*=\s*"([^"]+)"', text, re.MULTILINE)
         code_match = re.search(r'^orcid_put_code\s*=\s*"([^"]+)"', text, re.MULTILINE)
         title_match = re.search(r'^title\s*=\s*"((?:[^"\\]|\\.)*)"', text, re.MULTILINE)
         if doi_match:
             dois.add(normalize_doi(doi_match.group(1)))
+        if excluded:
+            continue
         if code_match:
             put_codes.add(code_match.group(1))
         if title_match:
@@ -328,11 +359,44 @@ def render_publication(metadata: dict[str, Any], weight: int) -> str:
         f"year = {metadata['year']}",
         f"weight = {weight}",
     ]
+    lines.append("peer_reviewed_journal = " + ("true" if metadata.get("peer_reviewed_journal") else "false"))
+    if not metadata.get("peer_reviewed_journal"):
+        lines.append("draft = true")
     for field in ("authors", "venue", "doi", "abstract", "orcid_put_code"):
         if metadata[field]:
             lines.append(f"{field} = {toml_string(metadata[field])}")
+    if metadata.get("studies"):
+        lines.append(f"studies = {json.dumps(metadata['studies'])}")
+    if metadata.get("locations"):
+        lines.append("locations = [")
+        for place in metadata["locations"]:
+            lines.append("  { name = %s, latitude = %s, longitude = %s }," % (
+                toml_string(place["name"]), place["latitude"], place["longitude"]))
+        lines.append("]")
+        lines.append('geocoded_by = "Open-Meteo / GeoNames"')
+    for field in ("figure", "figure_caption", "figure_credit", "figure_source", "figure_license"):
+        if metadata.get(field):
+            lines.append(f"{field} = {toml_string(metadata[field])}")
     lines.extend(["generated_by = \"orcid-sync\"", "+++", ""])
     return "\n".join(lines)
+
+
+def report_review(path: Path, metadata: dict[str, Any]) -> None:
+    report = os.environ.get("PUBLICATION_REVIEW_FILE")
+    if not report:
+        return
+    locations = [publication_map.AREAS[key]["name"] for key in metadata.get("studies", [])]
+    locations.extend(place["name"] for place in metadata.get("locations", []))
+    with Path(report).open("a", encoding="utf-8") as out:
+        if not out.tell():
+            out.write("Weekly ORCID import. Before merging, confirm journal peer review, authors, year, "
+                      "abstract, study locations, figure and reuse rights. See developer_Readme.md.\n")
+        out.write(f"\n### `{path.name}`\n\n")
+        status = "known journal" if metadata["peer_reviewed_journal"] else "**DRAFT: verify this journal before listing**"
+        out.write(f"- Journal: {status} (ISSN {', '.join(metadata['issns'])})\n")
+        out.write(f"- Study area: {', '.join(locations) or '**Check location** (Other studies)'}\n")
+        out.write(f"- Figure: {metadata.get('figure') or '**Add an approved figure** (year card)'}\n")
+        out.write("- Abstract: " + ("included" if metadata["abstract"] else "**missing**") + "\n")
 
 
 def sync(orcid_id: str, publications_dir: Path, dry_run: bool) -> int:
@@ -342,6 +406,8 @@ def sync(orcid_id: str, publications_dir: Path, dry_run: bool) -> int:
     created = 0
 
     for work in works:
+        if work.get("type") != "journal-article" or not work["doi"]:
+            continue
         if work["doi"] and work["doi"] in existing_dois:
             continue
         if work["put_code"] and work["put_code"] in existing_codes:
@@ -349,16 +415,25 @@ def sync(orcid_id: str, publications_dir: Path, dry_run: bool) -> int:
         if work["title"] and normalized_title(work["title"]) in existing_titles:
             continue
 
+        crossref = fetch_crossref(work["doi"])
+        issns = journal_issns(work["doi"], crossref)
+        if not issns:
+            print(f"Skip {work['doi']}: no confirmed journal article in Crossref.")
+            continue
         detail = fetch_orcid_work_detail(orcid_id, work["put_code"], token)
-        crossref = fetch_crossref(work["doi"]) if work["doi"] else {}
         metadata = publication_metadata(work, detail, crossref)
+        metadata["issns"] = sorted(issns)
+        metadata["peer_reviewed_journal"] = bool(issns & REVIEWED_ISSNS)
         path = output_path(publications_dir, metadata)
+        assets = publications_dir.parent.parent / "assets" / "publications"
+        publication_map.enrich(metadata, path.stem, assets, dry_run)
         content = render_publication(
             metadata, next_weight(publications_dir, metadata["year"])
         )
         print(f"Create {path}: {metadata['title']}")
         if not dry_run:
             path.write_text(content, encoding="utf-8")
+            report_review(path, metadata)
         created += 1
         existing_dois.add(metadata["doi"])
         existing_codes.add(metadata["orcid_put_code"])

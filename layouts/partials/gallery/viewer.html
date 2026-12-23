@@ -1,20 +1,22 @@
+{{ $studies := eq .Section "publications" }}
+{{ $item := cond $studies "paper" "photo" }}
 <dialog class="album-viewer" aria-labelledby="album-title">
   <div class="viewer-layout">
-    <button type="button" class="viewer-close" aria-label="Close album" autofocus>
+    <button type="button" class="viewer-close" aria-label="Close {{ if $studies }}paper{{ else }}album{{ end }}" autofocus>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>
     </button>
     <div class="viewer-stage">
       <img class="viewer-photo" alt="">
-      <button type="button" class="viewer-prev" aria-label="Previous photo">
+      <button type="button" class="viewer-prev" aria-label="Previous {{ $item }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
       </button>
-      <button type="button" class="viewer-next" aria-label="Next photo">
+      <button type="button" class="viewer-next" aria-label="Next {{ $item }}">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>
       </button>
       <span class="viewer-position" aria-live="polite"></span>
     </div>
     <div class="viewer-info">
-      <p class="eyebrow">Gallery</p>
+      <p class="eyebrow">{{ .Title }}</p>
       <h2 id="album-title"></h2>
       <div class="viewer-details"></div>
     </div>

@@ -2,21 +2,24 @@
   padding-block: clamp(36px, 4vw, 64px) 88px;
 }
 
+.gallery-page {
+  padding-top: clamp(22px, 2.5vw, 40px);
+}
+
 .gallery-heading {
   display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 20px;
+  align-items: center;
+  gap: 12px 20px;
   margin-bottom: 34px;
 }
 
-.gallery-heading .eyebrow {
-  margin-bottom: 12px;
+.gallery-heading .project-view-controls {
+  margin-inline-start: auto;
 }
 
 .gallery-heading h1 {
   margin: 0;
-  font-size: var(--type-section);
+  font-size: calc(var(--type-section) * 0.82);
 }
 
 .gallery-heading em {

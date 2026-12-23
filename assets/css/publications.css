@@ -1,0 +1,244 @@
+.publications-section .publication-tools {
+  margin-bottom: 26px;
+  gap: 16px;
+}
+
+.publication-tools .project-view-button {
+  min-width: 82px;
+  justify-content: center;
+  font-size: 0.78rem;
+}
+
+@media (max-width: 760px) {
+  .publication-tools .project-view-controls {
+    justify-self: start;
+    grid-row: 1;
+  }
+}
+
+.study-places {
+  color: var(--water);
+  font-size: 0.88rem;
+  font-weight: 650;
+  margin: 8px 0;
+}
+
+#study-view .atlas {
+  height: clamp(420px, 56svh, 650px);
+}
+
+#study-view .atlas-land {
+  stroke-width: 0.8;
+}
+
+#study-view .atlas-lines circle {
+  fill: var(--water);
+}
+
+#study-view .prints img,
+#study-view .album-thumb img {
+  background: white;
+  object-fit: contain;
+}
+
+.study-count {
+  position: absolute;
+  z-index: 4;
+  top: -10px;
+  right: -10px;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--deep-water);
+  color: white;
+  font: 750 0.81rem/1 var(--sans);
+}
+
+.study-index {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 215px), 1fr));
+  gap: 30px 20px;
+  padding-block: 32px;
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+}
+
+.study-inset {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  padding: 10px 14px;
+  background: var(--white);
+  box-shadow: 0 1px 5px #12343b24;
+  max-width: 230px;
+}
+
+:is(.study-index, .study-inset) .album-open {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+}
+
+:is(.study-index, .study-inset) .prints {
+  --edge: 2px;
+  flex: 0 0 64px;
+  margin: 0;
+}
+
+:is(.study-index, .study-inset) .album-name {
+  font-size: 1.05rem;
+  text-wrap: initial;
+}
+
+:is(.study-index, .study-inset) .study-count {
+  width: 20px;
+  height: 20px;
+  font-size: 0.73rem;
+  right: -7px;
+  top: -7px;
+}
+
+.study-fallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  background: var(--deep-water);
+  color: var(--white);
+  font: italic 700 1.25rem var(--serif);
+}
+
+.prints .study-fallback {
+  position: absolute;
+  inset: 0;
+  border: var(--edge) solid white;
+  box-shadow: 0 2px 8px #122a3329;
+}
+
+.prints .study-fallback:first-child {
+  z-index: 3;
+}
+
+#study-view .viewer-layout {
+  grid-template-columns: minmax(0, 1fr) clamp(350px, 35%, 530px);
+}
+
+#study-view .viewer-stage {
+  background: white;
+}
+
+#study-view .viewer-photo {
+  padding: 26px 20px 64px;
+}
+
+#study-view .viewer-prev,
+#study-view .viewer-next {
+  top: auto;
+  bottom: 10px;
+}
+
+#study-view .viewer-prev {
+  left: calc(50% - 94px);
+}
+
+#study-view .viewer-next {
+  right: calc(50% - 94px);
+}
+
+#study-view .viewer-stage:has(.viewer-next[hidden]) .viewer-photo {
+  padding-bottom: 26px;
+}
+
+#study-view .text-only .viewer-stage {
+  background: var(--deep-water);
+}
+
+#study-view .text-only .viewer-stage::before {
+  content: 'No figure available';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: white;
+}
+
+#study-view .viewer-info {
+  border-left: 1px solid var(--line);
+}
+
+#study-view h2 {
+  font-size: clamp(1.4rem, 1.9vw, 2rem);
+  text-wrap: pretty;
+}
+
+#study-view .album-strip {
+  margin: 22px 0;
+}
+
+#study-view .album-thumb {
+  height: 60px;
+}
+
+#study-view .album-thumb img {
+  height: 100%;
+}
+
+.viewer-details .publication-links a {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
+.viewer-details details {
+  border-block: 1px solid var(--line);
+  margin-block: 22px;
+  padding: 12px 0;
+  font-size: 1rem;
+  color: var(--ink-soft);
+}
+
+.viewer-details summary {
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--water);
+}
+
+.study-credit {
+  font-size: 0.83rem;
+  color: var(--ink-soft);
+}
+
+.study-credit p {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 760px) {
+  .study-inset {
+    max-width: 172px;
+    left: 6px;
+    bottom: 8px;
+    padding-inline: 8px;
+  }
+
+  .study-inset .prints {
+    flex-basis: 42px;
+  }
+
+  .study-inset .album-name {
+    font-size: 0.85rem;
+  }
+
+  #study-view .viewer-photo {
+    padding: 40px 6px 60px;
+  }
+
+  #study-view .text-only .viewer-stage {
+    height: 180px;
+  }
+
+  #study-view .atlas-caption {
+    flex-wrap: wrap;
+  }
+}

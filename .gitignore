@@ -3,6 +3,7 @@
 /resources/_gen/
 /assets/jsconfig.json
 /.hugo_build.lock
+__pycache__/
 
 # Operating system and editor files
 .DS_Store

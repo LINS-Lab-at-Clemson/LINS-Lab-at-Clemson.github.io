@@ -15,7 +15,7 @@ Most updates require only a Markdown file:
 | Opportunities | `content/opportunities/_index.md` | page |
 | Home page text | `content/_index.md` | page |
 
-Except for gallery photos, images live in `static/images/`. Their paths in Markdown front matter begin with `/images/`.
+Except for gallery photos and publication figures, images live in `static/images/`. Their paths in Markdown front matter begin with `/images/`.
 
 ### Add a research project
 
@@ -39,7 +39,25 @@ Add the headshot to `static/images/team/` and update the generated Markdown file
 hugo new publications/short-citation.md
 ```
 
-Fill in the title, year, authors, venue, and links. Publication search and year filters update automatically.
+Only **peer-reviewed journal articles** belong in Publications. Use the published journal DOI, not the DOI for a preprint, dissertation, conference presentation or archived dataset. Fill in the title, year, authors, venue, abstract and links. After confirming peer review, set `peer_reviewed_journal = true` and `draft = false`. The List, Map, search results and year filters share that collection.
+
+#### Add or correct a study on the map
+
+1. Edit the paper in `content/publications/`. Use the actual study area, not the author's affiliation. For a recurring site, use one or more keys from [study_areas.toml](data/study_areas.toml), e.g. `studies = ["alamosa", "denver"]`. Add a new key with a descriptive name, representative coordinates, region and specific aliases if it should be recognized in future papers. For a one-off site, use `locations = [{ name = "Clemson, South Carolina", latitude = 34.68, longitude = -82.84 }]`.
+2. Put an authorized figure in `assets/publications/`. Reference its filename, describe the graphic and link to the source. Use `figure_license` only for a verified CC BY 4.0 figure. For example:
+
+   ```toml
+   studies = ["sheridan"]
+   figure = "lin-variability.jpg"
+   figure_caption = "Experimental design for the Sheridan-6 LEMA study."
+   figure_credit = "Figure 2 · Lin et al. (2026)"
+   figure_source = "https://doi.org/10.1088/2515-7620/ae85de"
+   figure_license = "https://creativecommons.org/licenses/by/4.0/"
+   ```
+
+3. Check both `/publications/` and `/publications/#map`. Include the Markdown, any new figures and any area updates in the same pull request.
+
+Use `studies = ["us"]` for a nationwide U.S. paper. A paper without a verified location appears under **Other studies** in the map index without a pin. A missing figure uses a year card. Omitting the fields is better than guessing.
 
 ### Add a gallery event
 
@@ -106,17 +124,29 @@ The workflow requires these GitHub Actions repository secrets:
 - `ORCID_CLIENT_ID`
 - `ORCID_CLIENT_SECRET`
 
-The importer keeps an abstract whenever Crossref or the ORCID work record
-provides one. Publications are matched by DOI, ORCID put-code, and normalized
-title to reduce duplicates.
+No additional secrets or paid map service are needed.
+
+1. The importer accepts only ORCID journal articles whose DOI matches a Crossref journal article with an ISSN and venue. Non-journal records and common editorial or correction types are skipped. Failed DOI checks can retry on a later run. Existing papers are matched by DOI, ORCID put-code or normalized title. Excluded drafts cannot suppress a later journal version with a different DOI.
+2. The [journal list](data/reviewed_journals.toml) contains the ISSNs of known peer-reviewed journals. A new journal arrives as a **draft**. Verify its peer-review policy and the individual article type, then set `peer_reviewed_journal = true` and `draft = false` on that paper. Add the verified journal's ISSNs to the list to recognize it on subsequent imports. Metadata alone does not certify individual peer review.
+3. The importer retains the Crossref or ORCID abstract. When available, it reads PubMed Central or supported publisher pages (IOP, AGU, Nature) for missing abstracts, study descriptions and figures. It matches known study areas, or checks specific city/region pairs with [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) and GeoNames. It ranks eligible CC BY 4.0 figures by caption, favoring study maps and explanatory diagrams.
+4. Use the pull request checklist to verify each article, study location, figure, attribution and reuse rights. Correct the files on that branch before merging. Merging updates both views on the next Pages deployment. Later imports do not overwrite reviewed papers.
+
+To check locally with the ORCID credentials already set, use Python 3.12:
+
+```bash
+python3 -m pip install beautifulsoup4==4.14.3
+python3 scripts/sync_orcid_publications.py --dry-run
+python3 -m unittest discover -s tests -v
+```
 
 ## Project structure
 
 ```text
 .
 ├── archetypes/          # Templates for new Markdown entries
-├── assets/              # CSS and JavaScript processed by Hugo
+├── assets/              # CSS, JavaScript, map boundaries and publication figures
 ├── content/             # All editable site content
+├── data/                # Study areas and peer-reviewed journal identifiers
 ├── layouts/             # Page and section templates
 ├── static/images/       # Lab images and headshots
 ├── hugo.toml            # Site identity, navigation, and global settings

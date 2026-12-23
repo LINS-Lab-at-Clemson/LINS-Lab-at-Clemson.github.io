@@ -1,0 +1,12 @@
+# ISSNs of peer-reviewed journals in the current collection. A new journal
+# stays out of both views until the editor confirms it in the import PR.
+"Earth's Future" = ["2328-4277"]
+"Environmental Modelling & Software" = ["1364-8152"]
+"Environmental Research Communications" = ["2515-7620"]
+"Hydrological Sciences Journal" = ["0262-6667", "2150-3435"]
+"Journal of Hydrology" = ["0022-1694"]
+"Journal of Water Resources Planning and Management" = ["0733-9496", "1943-5452"]
+"Nature Sustainability" = ["2398-9629"]
+"Scientific Data" = ["2052-4463"]
+"Water" = ["2073-4441"]
+"Water Resources Research" = ["0043-1397", "1944-7973"]

@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 540" width="820" height="540" font-family="Arial, sans-serif" fill="#12343b">
+  <title>Simulated reduction in groundwater withdrawals under Sheridan-6 pumping limits</title>
+  <rect width="820" height="540" fill="#fffdf9"/>
+  <text x="58" y="78" font-size="22" font-weight="bold" letter-spacing="3" fill="#0c7890">SHERIDAN-6 LEMA  /  KANSAS</text>
+  <text x="58" y="146" font-size="38" font-weight="bold">Groundwater pumping avoided</text>
+  <g font-size="26">
+    <text x="58" y="224">2022 drought</text>
+    <text x="58" y="355">Annual average over the study period</text>
+  </g>
+  <rect x="58" y="242" width="567.15" height="57" fill="#0c7890"/>
+  <rect x="58" y="373" width="111.15" height="57" fill="#f56600"/>
+  <g font-size="39" font-weight="bold">
+    <text x="644" y="284">19.9%</text>
+    <text x="188" y="415">3.9%</text>
+  </g>
+  <text x="58" y="490" font-size="21">Modeled reduction relative to no pumping limits · Yu et al. (2026)</text>
+</svg>

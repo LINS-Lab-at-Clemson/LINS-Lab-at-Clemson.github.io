@@ -1,7 +1,9 @@
 import importlib.util
 import tempfile
+import tomllib
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "sync_orcid_publications.py"
@@ -12,6 +14,56 @@ SPEC.loader.exec_module(sync)
 
 
 class PublicationSyncTests(unittest.TestCase):
+    def test_only_journal_articles_are_selected_from_orcid(self):
+        others = [{"type": kind, "display-index": 20} for kind in (
+            "preprint", "dissertation-thesis", "conference-paper", "dataset",
+            "working-paper", "book-chapter", "other", "report", "archive", None,
+        )]
+        article = {"type": "journal-article", "display-index": 1}
+        self.assertFalse(sync.select_work_summary({"work-summary": others}))
+        self.assertEqual(sync.select_work_summary({"work-summary": others + [article]}), article)
+
+    def test_require_a_matching_journal_doi_and_issn(self):
+        doi = "10.1088/test"
+        paper = {"DOI": doi, "type": "journal-article", "ISSN": ["2515-7620"],
+                 "container-title": ["Environmental Research Communications"], "title": ["Study"]}
+        self.assertEqual(sync.journal_issns(doi, paper), {"2515-7620"})
+        for change in [
+            {"DOI": "10.1234/other"}, {"type": "posted-content"}, {"type": "dissertation"},
+            {"type": "proceedings-article"}, {"type": "dataset"}, {"ISSN": []},
+            {"container-title": ["ESS Open Archive"]}, {"title": ["Editorial: A note"]},
+            {"title": ["Correction to: Study"]},
+        ]:
+            with self.subTest(change=change):
+                self.assertFalse(sync.journal_issns(doi, paper | change))
+        self.assertFalse(sync.journal_issns(doi, {}))
+
+    def test_preprint_does_not_suppress_journal_version_and_unknown_journal_stays_draft(self):
+        work = dict(doi="10.1234/paper", put_code="123", type="journal-article",
+                    title="Water", year="2026", journal="New Journal")
+        record = {"DOI": work["doi"], "type": work["type"], "ISSN": ["1234-5678"],
+                  "container-title": [work["journal"]], "title": [work["title"]]}
+        with tempfile.TemporaryDirectory() as root, \
+                patch.object(sync, "get_orcid_token", return_value="test"), \
+                patch.object(sync, "fetch_orcid_works", return_value=[work]), \
+                patch.object(sync, "fetch_orcid_work_detail", return_value={}), \
+                patch.object(sync, "fetch_crossref", return_value=record), \
+                patch.object(sync.publication_map, "enrich"), \
+                patch.dict(sync.os.environ, PUBLICATION_REVIEW_FILE=root + "/review.md"):
+            papers = Path(root) / "content/publications"
+            papers.mkdir(parents=True)
+            (papers / "preprint.md").write_text(
+                '+++\ntitle = "Water"\ndoi = "10.1234/preprint"\norcid_put_code = "123"\n'
+                'peer_reviewed_journal = false\ndraft = true\n+++\n')
+            self.assertEqual(sync.sync("test", papers, False), 1)
+            entry = tomllib.loads((papers / "2026-water.md").read_text().split("+++")[1])
+            self.assertFalse(entry["peer_reviewed_journal"])
+            self.assertTrue(entry["draft"])
+            report = (Path(root) / "review.md").read_text()
+            for label in ("DRAFT", "1234-5678", "Check location", "Add an approved figure", "missing"):
+                self.assertIn(label, report)
+            self.assertEqual(sync.sync("test", papers, False), 0)
+
     def test_normalize_doi(self):
         self.assertEqual(
             sync.normalize_doi("https://doi.org/10.1000/Example.1 "),

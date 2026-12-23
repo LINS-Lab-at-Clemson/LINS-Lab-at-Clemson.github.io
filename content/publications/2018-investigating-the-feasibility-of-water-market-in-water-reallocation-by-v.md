@@ -1,6 +1,8 @@
 +++
 title = "Investigating the Feasibility of Water Market in Water Reallocation by Virtual Gaming Simulation during Drought Periods: A Case Study of the Taoyuan Area, Taiwan"
 year = 2018
+peer_reviewed_journal = false
+draft = true
 weight = 10
 authors = "Zun-Lin Wang, Ching-pin Tung, Chung-Yi Lin, Bing-Chen Jhong, and Jung Huang"
 doi = "10.1002/essoar.10500279.1"

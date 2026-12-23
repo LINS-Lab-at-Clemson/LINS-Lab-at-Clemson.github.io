@@ -19,12 +19,9 @@
   {{ $preview := and hugo.IsServer (not $albums) (gt (len $examples) 0) }}
   {{ if $preview }}{{ $albums = $examples }}{{ end }}
 
-  <section class="gallery shell" aria-labelledby="gallery-title">
+  <section class="gallery gallery-page shell" aria-labelledby="gallery-title">
     <header class="gallery-heading">
-      <div>
-        <p class="eyebrow">{{ .Title }}{{ if $preview }} · Sample events{{ end }}</p>
-        <h1 id="gallery-title">Life at <em>LINS Lab.</em></h1>
-      </div>
+      <h1 id="gallery-title">Life at <em>LINS Lab.</em></h1>
       {{ if $albums }}
         <div class="project-view-controls" role="group" aria-label="Browse events by" hidden>
           <button class="project-view-button" type="button" data-view="map" aria-pressed="true">
@@ -38,6 +35,7 @@
         </div>
       {{ end }}
     </header>
+    {{ if $preview }}<p class="eyebrow">Sample events</p>{{ end }}
     {{ if $albums }}
       {{ partial "gallery/map.html" . }}
       <div class="gallery-dates">

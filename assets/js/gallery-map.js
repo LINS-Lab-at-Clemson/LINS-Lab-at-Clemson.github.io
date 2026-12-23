@@ -45,7 +45,16 @@ function place(pin, x, y, width, height, occupied, points) {
   return best;
 }
 
-export function createMap(atlas, albums, openAlbum) {
+// Center a collection spanning the international date line on its shortest arc.
+function longitudeBounds(xs) {
+  xs.sort((a, b) => a - b);
+  const gaps = xs.map((x, i) => (xs[i + 1] ?? xs[0] + world) - x);
+  const gap = gaps.indexOf(Math.max(...gaps));
+  const left = xs[(gap + 1) % xs.length];
+  return [left, left + world - gaps[gap]];
+}
+
+export function createMap(atlas, albums, openAlbum, groupStudies) {
   const land = atlas.querySelector('.atlas-land');
   const lines = atlas.querySelector('.atlas-lines');
   const layer = atlas.querySelector('.atlas-pins');
@@ -54,39 +63,64 @@ export function createMap(atlas, albums, openAlbum) {
     const point = project(album.dataset);
     if (!point) continue;
     const button = album.querySelector('.album-open').cloneNode(true);
-    button.addEventListener('click', () => openAlbum(album, button));
+    const pin = { ...point, album, button, members: [album] };
+    button.addEventListener('click', () => openAlbum(album, button, pin.members));
     layer.append(button);
     const line = document.createElementNS(lines.namespaceURI, 'line');
     const dot = document.createElementNS(lines.namespaceURI, 'circle');
-    dot.setAttribute('r', pins.length ? 5 : 7);
+    dot.setAttribute('r', pins.length || groupStudies ? 5 : 7);
     lines.prepend(line);
     lines.append(dot);
-    pins.push({ ...point, button, dot, line });
+    pin.dot = dot;
+    pin.line = line;
+    pins.push(pin);
   }
   if (!pins.length) return false;
 
-  let width, height, center, scale, minScale, tools, frame;
-  let camera = 'latest';
+  let width, height, center, scale, minScale, frame;
+  const tools = [...atlas.querySelectorAll('.atlas-tools, .atlas-latest, .study-inset')];
+  let camera = groupStudies ? 'all' : 'latest';
+  const active = () => pins.filter(pin => !pin.album.hidden);
 
   function draw() {
     frame = null;
     // Center the drawing along any axis where the entire world is in view.
     const halfWidth = width / (2 * scale);
     const halfHeight = height / (2 * scale);
-    center.x = halfWidth > world / 2 ? world / 2 : clamp(center.x, halfWidth, world - halfWidth);
+    if (groupStudies) center.x = ((center.x % world) + world) % world;
+    else center.x = halfWidth > world / 2 ? world / 2 : clamp(center.x, halfWidth, world - halfWidth);
     center.y = halfHeight > world / 2 ? world / 2 : clamp(center.y, halfHeight, world - halfHeight);
     land.setAttribute('viewBox', [center.x - halfWidth, center.y - halfHeight, halfWidth * 2, halfHeight * 2].join(' '));
 
-    const occupied = [...tools];
+    const occupied = tools.filter(el => !el.hidden).map(el => ({
+      l: el.offsetLeft - 4, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth + 4, b: el.offsetTop + el.offsetHeight
+    }));
     const points = [];
     for (const pin of pins) {
-      const x = (pin.x - center.x) * scale + width / 2;
+      let dx = pin.x - center.x;
+      if (groupStudies) dx -= world * Math.round(dx / world);
+      const x = dx * scale + width / 2;
       const y = (pin.y - center.y) * scale + height / 2;
-      const visible = x >= 0 && x <= width && y >= 0 && y <= height;
+      const visible = !pin.album.hidden && x >= 0 && x <= width && y >= 0 && y <= height;
       pin.button.style.visibility = pin.line.style.visibility = pin.dot.style.visibility = visible ? '' : 'hidden';
-      if (visible) points.push({ pin, x, y });
+      if (!visible) continue;
+      const cluster = groupStudies && points.find(p => Math.hypot(p.x - x, p.y - y) < clamp(width * 0.05, 14, 62));
+      if (cluster) {
+        cluster.members.push(pin.album);
+        pin.button.style.visibility = pin.line.style.visibility = 'hidden';
+        pin.dot.setAttribute('cx', x);
+        pin.dot.setAttribute('cy', y);
+      } else {
+        points.push({ pin, x, y, members: [pin.album] });
+      }
     }
-    for (const { pin, x, y } of points) {
+    for (const { pin, x, y, members } of points) {
+      if (groupStudies) {
+        pin.members = members;
+        groupStudies(pin.button, members);
+        pin.width = pin.button.offsetWidth;
+        pin.height = pin.button.offsetHeight;
+      }
       const box = place(pin, x, y, width, height, occupied, points);
       pin.button.style.transform = `translate(${Math.round(box.l)}px, ${Math.round(box.t)}px)`;
       pin.line.setAttribute('x1', x);
@@ -104,16 +138,18 @@ export function createMap(atlas, albums, openAlbum) {
 
   function fit(mode) {
     camera = mode;
+    if (!atlas.clientWidth || !active().length) return;
     const all = mode === 'all';
-    const xs = pins.map(pin => pin.x);
-    const ys = pins.map(pin => pin.y);
-    const left = Math.min(...xs), right = Math.max(...xs);
+    const xs = active().map(pin => pin.x);
+    const ys = active().map(pin => pin.y);
+    const [left, right] = groupStudies ? longitudeBounds(xs) : [Math.min(...xs), Math.max(...xs)];
     const top = Math.min(...ys), bottom = Math.max(...ys);
     const x = all ? (left + right) / 2 : pins[0].x;
     const y = all ? (top + bottom) / 2 : pins[0].y;
     const initial = Math.min((width - 28) / 1480, (height - 180) / 1100);
-    const fitScale = Math.min((width - 40) / (right - left), (height - 180) / (bottom - top));
-    scale = clamp(all ? fitScale : initial, minScale, 0.65);
+    const padding = groupStudies ? Math.min(width * 0.34, 284) : 40;
+    const fitScale = Math.min((width - padding) / (right - left), (height - 180) / (bottom - top));
+    scale = clamp(all ? fitScale : initial, minScale, groupStudies ? 0.38 : 0.65);
     center = { x, y: y - (width < 600 ? 30 : 62) / scale };
     update();
   }
@@ -122,10 +158,7 @@ export function createMap(atlas, albums, openAlbum) {
     if (!atlas.clientWidth) return;
     width = atlas.clientWidth;
     height = atlas.clientHeight;
-    minScale = Math.min(width - 40, height - 180) / world;
-    tools = [...atlas.querySelectorAll('.atlas-tools, .atlas-latest')].map(el => ({
-      l: el.offsetLeft - 4, t: el.offsetTop, r: el.offsetLeft + el.offsetWidth + 4, b: el.offsetTop + el.offsetHeight
-    }));
+    minScale = (groupStudies ? width : Math.min(width - 40, height - 180)) / world;
     for (const pin of pins) {
       pin.width = pin.button.offsetWidth;
       pin.height = pin.button.offsetHeight;
@@ -203,5 +236,5 @@ export function createMap(atlas, albums, openAlbum) {
   const release = (event) => pointers.delete(event.pointerId);
   window.addEventListener('pointerup', release);
   window.addEventListener('pointercancel', release);
-  return true;
+  return { refit: () => fit('all') };
 }

@@ -1,0 +1,76 @@
+# Representative points for study areas, not sensor or participant coordinates.
+# The ORCID importer matches these specific aliases in titles and study descriptions.
+[sheridan]
+region = "Kansas"
+name = "Sheridan-6 LEMA, Kansas"
+latitude = 39.43
+longitude = -100.83
+aliases = ["Sheridan-6", "Sheridan 6", "Sheridan County 6", "SD-6 LEMA", "SD6 LEMA"]
+
+[alamosa]
+region = "Colorado"
+name = "Alamosa County, Colorado"
+latitude = 37.57
+longitude = -105.79
+aliases = ["Alamosa County"]
+
+[denver]
+region = "Colorado"
+name = "Denver, Colorado"
+latitude = 39.74
+longitude = -104.99
+aliases = ["Denver, Colorado", "Denver, both located in Colorado", "city of Denver"]
+
+[us]
+name = "United States · Nationwide"
+scope = "national"
+aliases = ["across the United States", "throughout the United States", "contiguous United States", "conterminous United States"]
+
+[columbia]
+region = "Pacific Northwest"
+name = "Columbia River Basin"
+latitude = 46.85
+longitude = -117.35
+aliases = ["Columbia River Basin", "Columbia River watershed"]
+
+[bethlehem]
+region = "Mid-Atlantic"
+name = "Bethlehem Township, Pennsylvania"
+latitude = 40.66
+longitude = -75.32
+aliases = ["Bethlehem Township, PA", "Bethlehem Township, Pennsylvania"]
+
+[susquehanna]
+region = "Mid-Atlantic"
+name = "Susquehanna River Basin"
+latitude = 41.18
+longitude = -76.96
+aliases = ["Susquehanna River Basin", "Susquehanna watershed", "Susquehanna River watershed"]
+
+[yakima]
+region = "Pacific Northwest"
+name = "Yakima River Basin, Washington"
+latitude = 46.58
+longitude = -120.5
+aliases = ["Yakima River Basin", "Yakima Basin", "Yakima River watershed"]
+
+[tualatin]
+region = "Pacific Northwest"
+name = "Tualatin River Basin, Oregon"
+latitude = 45.48
+longitude = -123.02
+aliases = ["Tualatin River Basin", "Tualatin watershed", "Tualatin River watershed"]
+
+[yilan]
+region = "Taiwan"
+name = "Yilan County, Taiwan"
+latitude = 24.73
+longitude = 121.75
+aliases = ["Yilan County", "Yilan City", "Yilan, Taiwan"]
+
+[taoyuan]
+region = "Taiwan"
+name = "Taoyuan, Taiwan"
+latitude = 24.97
+longitude = 121.22
+aliases = ["Taoyuan City", "Taoyuan County", "Taoyuan area", "Taoyuan region", "Taoyuan, Taiwan"]
