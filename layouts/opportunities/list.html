@@ -35,15 +35,14 @@
         <div class="application-field-row">
           <div class="application-field">
             <label for="application-year">Start year</label>
-            <input id="application-year" name="Start year" type="number" inputmode="numeric" min="{{ now.Year }}" max="{{ add now.Year 10 }}" placeholder="{{ now.Year }}" required data-application-year>
+            <input id="application-year" name="Start year" type="number" inputmode="numeric" required data-application-year>
           </div>
           <div class="application-field">
             <label for="application-period">Start term</label>
             <select id="application-period" name="Start term" required data-application-period>
-              <option value="" selected disabled>Select</option>
               <option value="Spring">Spring</option>
               <option value="Summer">Summer</option>
-              <option value="Fall">Fall</option>
+              <option value="Fall" selected>Fall</option>
               <option value="Flexible/Other">Flexible / other</option>
             </select>
           </div>
@@ -60,7 +59,7 @@
       </form>
 
       <div class="opportunity-meta">
-        <p><strong>Questions?</strong><br><a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p>
+        <p><strong>Other questions?</strong><br><a href="mailto:{{ site.Params.email }}">{{ site.Params.email }}</a></p>
       </div>
     </aside>
   </div>

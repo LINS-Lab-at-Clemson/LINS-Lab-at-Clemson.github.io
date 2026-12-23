@@ -389,10 +389,22 @@ const applicationReview = document.querySelector('[data-application-review]');
 
 if (applicationForm && applicationReview) {
   const typeInput = applicationForm.querySelector('[data-application-type]');
+  const yearInput = applicationForm.querySelector('[data-application-year]');
   const confirmButton = applicationReview.querySelector('[data-application-confirm]');
   const recipient = applicationForm.dataset.applicationRecipient;
   let emailSubject = '';
   let emailBody = '';
+
+  // Use Clemson's date when the form opens, even between site builds.
+  const clemsonDate = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York' });
+  const { year, month, day } = Object.fromEntries(
+    clemsonDate.formatToParts(new Date()).map(({ type, value }) => [type, Number(value)])
+  );
+  const afterApril15 = month > 4 || (month === 4 && day > 15);
+  yearInput.min = year;
+  yearInput.max = year + 10;
+  yearInput.defaultValue = afterApril15 ? year + 1 : year;
+  yearInput.placeholder = yearInput.defaultValue;
 
   const reviewFields = {
     subject: applicationReview.querySelector('[data-review-subject]'),
