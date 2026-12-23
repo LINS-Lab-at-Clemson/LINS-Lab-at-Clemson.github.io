@@ -1,6 +1,6 @@
 +++
 sample = false
-date = "2026-4-26"
+date = "2026-04-26"
 location = "Mobile, AL, Mobile Convention Center"
 latitude = 30.69205
 longitude = -88.03787
