@@ -22,22 +22,6 @@
   --shell-narrow: min(760px, calc(100vw - 48px));
 }
 
-@font-face {
-  font-family: "Academicons";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../fonts/academicons.woff") format("woff");
-}
-
-@font-face {
-  font-family: "Font Awesome Brands";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("../fonts/fa-brands-400.woff2") format("woff2");
-}
-
 *,
 *::before,
 *::after {
@@ -2015,8 +1999,9 @@ h3 {
 
 /* Footer */
 .site-footer {
+  --footer-background: #0a242a;
   padding: 50px 0 22px;
-  background: #0a242a;
+  background: var(--footer-background);
   color: white;
 }
 
@@ -2068,7 +2053,7 @@ h3 {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 18px;
+  gap: 12px;
   margin-top: 24px;
   margin-bottom: 0;
 }
@@ -2077,60 +2062,31 @@ h3 {
   display: inline-grid;
   width: 44px;
   height: 44px;
-  align-items: center;
-  justify-items: center;
+  place-items: center;
+  border-radius: 50%;
   color: rgba(255, 255, 255, 0.82);
   text-decoration: none;
-  transition: color 180ms ease, transform 180ms ease;
+  transition: color 180ms ease;
 }
 
 .footer-profiles a:hover,
 .footer-profiles a:focus-visible {
   color: white;
-  transform: translateY(-2px);
 }
 
-.profile-glyph {
+.footer-profiles a:focus-visible {
+  outline: 2px solid var(--water-light);
+  outline-offset: 1px;
+}
+
+/*! Footer brand marks adapted from Font Awesome Free 6.6 by Fonticons, Inc. (https://fontawesome.com, https://creativecommons.org/licenses/by/4.0/). */
+.footer-profiles svg {
   display: block;
-  line-height: 1;
-}
-
-.profile-glyph::before {
-  display: block;
-}
-
-.profile-glyph-email::before {
-  font-family: Georgia, serif;
-  font-size: 2.45rem;
-  content: "✉";
-}
-
-.profile-glyph-orcid,
-.profile-glyph-scholar {
-  font-family: "Academicons";
-  font-size: 2.35rem;
-}
-
-.profile-glyph-orcid::before {
-  content: "\e9d9";
-}
-
-.profile-glyph-scholar::before {
-  content: "\e9d4";
-}
-
-.profile-glyph-github,
-.profile-glyph-linkedin {
-  font-family: "Font Awesome Brands";
-  font-size: 2.25rem;
-}
-
-.profile-glyph-github::before {
-  content: "\f09b";
-}
-
-.profile-glyph-linkedin::before {
-  content: "\f08c";
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: currentColor;
+  fill: var(--footer-background);
 }
 
 .footer-bottom {

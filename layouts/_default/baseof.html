@@ -16,6 +16,7 @@
     <link rel="icon" href="{{ "images/brand/lins-favicon.png" | relURL }}" type="image/png">
     {{ $styles := resources.Get "css/main.css" | minify | fingerprint }}
     <link rel="stylesheet" href="{{ $styles.RelPermalink }}" integrity="{{ $styles.Data.Integrity }}">
+    {{ block "head" . }}{{ end }}
   </head>
   <body class="{{ if .IsHome }}home{{ else }}page page-{{ .Section }}{{ end }}">
     <a class="skip-link" href="#main-content">Skip to content</a>

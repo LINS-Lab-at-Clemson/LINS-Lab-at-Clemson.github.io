@@ -1,0 +1,48 @@
+{{ $name := .Title | default (path.Base .File.Dir) }}
+{{ $images := sort (.Resources.Match "*.{jpg,jpeg,png,webp}") "Name" }}
+{{ with .Params.cover }}
+  {{ with where $images "Name" . }}
+    {{ $images = union . $images }}
+  {{ else }}
+    {{ warnf "Gallery cover %q was not found. Using the first image in %s." . $name }}
+  {{ end }}
+{{ end }}
+{{ $photos := slice }}
+{{ range $images }}
+  {{ $image := .Filter images.AutoOrient }}
+  {{ $thumb := $image.Fill "480x360 Center webp q84" }}
+  {{ $full := $image.Fit "1920x1600 webp q88" }}
+  {{ $key := lower (path.BaseName .Name) }}
+  {{ $alt := index ($.Params.alt | default dict) $key | default (replaceRE "[-_]+" " " (path.BaseName .Name)) }}
+  {{ $credit := index ($.Params.credits | default dict) $key }}
+  {{ $photos = $photos | append (dict "thumb" $thumb.RelPermalink "full" $full.RelPermalink "alt" $alt "credit" $credit) }}
+{{ end }}
+<article class="album" data-lat="{{ .Params.latitude }}" data-lon="{{ .Params.longitude }}">
+  <button type="button" class="album-open" aria-haspopup="dialog" aria-label="View {{ $name }}, {{ .Date.Format "January 2, 2006" }}">
+    <span class="prints" aria-hidden="true">
+      {{ range first 3 $photos }}
+        <img src="{{ .thumb }}" alt="" loading="lazy" width="480" height="360" draggable="false">
+      {{ end }}
+    </span>
+    <span class="album-name">{{ $name }}</span>
+  </button>
+  <p class="album-meta">
+    <time datetime="{{ .Date.Format "2006-01-02" }}">{{ .Date.Format "January 2, 2006" }}{{ with .Params.endDate }} – {{ time.Format "January 2, 2006" . }}{{ end }}</time>
+    {{ with .Params.location }}<span class="album-place">{{ . }}</span>{{ end }}
+  </p>
+  <template>
+    <div class="album-description">{{ .Content }}</div>
+    <div class="album-strip">
+      {{ range $i, $photo := $photos }}
+        <button type="button" class="album-thumb" data-full="{{ .full }}" aria-label="Show photo {{ add $i 1 }}">
+          <img src="{{ .thumb }}" alt="{{ .alt }}" loading="lazy" width="88" height="66">
+        </button>
+      {{ end }}
+    </div>
+    {{ range $photos }}<span class="photo-credit" hidden>{{ with .credit }}Photo by {{ . | markdownify }}{{ end }}</span>{{ end }}
+  </template>
+  <noscript>
+    {{ .Content }}
+    {{ range $i, $photo := $photos }}<a href="{{ .full }}">Photo {{ add $i 1 }}</a> {{ with .credit }}{{ . | markdownify }}{{ end }}<br>{{ end }}
+  </noscript>
+</article>

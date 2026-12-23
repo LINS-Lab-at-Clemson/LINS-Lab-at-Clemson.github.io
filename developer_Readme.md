@@ -11,10 +11,11 @@ Most updates require only a Markdown file:
 | Research | `content/research/` | project |
 | Team | `content/team/` | person |
 | Publications | `content/publications/` | publication |
+| Gallery | `content/gallery/` | event folder with photos and `index.md` |
 | Opportunities | `content/opportunities/_index.md` | page |
 | Home page text | `content/_index.md` | page |
 
-Images live in `static/images/`. Image paths in Markdown front matter begin with `/images/`.
+Except for gallery photos, images live in `static/images/`. Their paths in Markdown front matter begin with `/images/`.
 
 ### Add a research project
 
@@ -39,6 +40,44 @@ hugo new publications/short-citation.md
 ```
 
 Fill in the title, year, authors, venue, and links. Publication search and year filters update automatically.
+
+### Add a gallery event
+
+On a new branch, create a folder under `content/gallery/`. Its name becomes the event name. Put the photos and one file called `index.md` directly inside it. Leave `content/gallery/_index.md` alone; it controls the whole page.
+
+```text
+content/gallery/Autumn Lab Picnic/
+├── index.md
+├── group.jpg
+└── lakeshore.jpg
+```
+
+You can create the folder and starter file with `hugo new content "gallery/Autumn Lab Picnic"` or copy this example into `index.md`:
+
+```toml
++++
+date = "2025-10-04"
+location = "Clemson, South Carolina"
+latitude = 34.68
+longitude = -82.84
+cover = "group.jpg"
+draft = false
+
+[alt]
+group = "Lab members at the picnic tables"
+lakeshore = "Lake Hartwell seen from the picnic area"
++++
+
+We gathered at Lake Hartwell to welcome new students to the lab.
+```
+
+- Set `date` to the first day (YYYY-MM-DD). For a multi-day event, add `endDate = "2025-10-05"` directly below it. The newest mapped event determines the opening view.
+- Use the place name for `location` and decimal coordinates for the map. West longitudes and south latitudes are negative. Events without coordinates still appear in **Date**.
+- Use JPG, JPEG, PNG or WebP photos you have permission to share. Match the cover filename exactly. The other photos follow in filename order. Without a cover, the first file is used. Folders without photos are skipped.
+- The paragraph below the second `+++` is the description. Optional `[alt]` and `[credits]` tables use filenames without extensions as keys. Credits can include Markdown links.
+- Change `draft` to `false` when ready. Preview `/gallery/`, commit the whole folder and open a pull request. The site rebuilds automatically after merge. No album list or map key is needed.
+
+The five `sample = true` folders illustrate the design only in the local preview, and only until the first real album is available. Leave that setting out of new events. The public build excludes the samples. Map boundaries are from [Natural Earth](https://www.naturalearthdata.com/).
 
 ## Preview locally
 

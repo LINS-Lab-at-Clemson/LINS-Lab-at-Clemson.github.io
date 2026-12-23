@@ -1,0 +1,63 @@
+{{ define "head" }}
+  {{ $css := resources.Get "css/gallery.css" | resources.Minify | fingerprint }}
+  <link rel="stylesheet" href="{{ $css.RelPermalink }}">
+{{ end }}
+
+{{ define "main" }}
+  {{ $albums := slice }}
+  {{ $examples := slice }}
+  {{ range .RegularPages.ByDate.Reverse }}
+    {{ $photos := .Resources.Match "*.{jpg,jpeg,png,webp}" }}
+    {{ if $photos }}
+      {{ if .Params.sample }}
+        {{ $examples = $examples | append . }}
+      {{ else }}
+        {{ $albums = $albums | append . }}
+      {{ end }}
+    {{ end }}
+  {{ end }}
+  {{ $preview := and hugo.IsServer (not $albums) (gt (len $examples) 0) }}
+  {{ if $preview }}{{ $albums = $examples }}{{ end }}
+
+  <section class="gallery shell" aria-labelledby="gallery-title">
+    <header class="gallery-heading">
+      <div>
+        <p class="eyebrow">{{ .Title }}{{ if $preview }} · Sample events{{ end }}</p>
+        <h1 id="gallery-title">Life at <em>LINS Lab.</em></h1>
+      </div>
+      {{ if $albums }}
+        <div class="project-view-controls" role="group" aria-label="Browse events by" hidden>
+          <button class="project-view-button" type="button" data-view="map" aria-pressed="true">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 5 7-3 6 3 7-3v17l-7 3-6-3-7 3zM9 2v17M15 5v17"/></svg>
+            Map
+          </button>
+          <button class="project-view-button" type="button" data-view="date" aria-pressed="false">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 2v6M17 2v6M3 11h18M8 15h2m4 0h2"/></svg>
+            Date
+          </button>
+        </div>
+      {{ end }}
+    </header>
+    {{ if $albums }}
+      {{ partial "gallery/map.html" . }}
+      <div class="gallery-dates">
+        {{ range .RegularPages.GroupByDate "2006" "desc" }}
+          {{ $events := intersect .Pages $albums }}
+          {{ if $events }}
+            <section class="gallery-year">
+              <h2 class="publication-year">{{ .Key }}</h2>
+              <div class="gallery-grid">
+                {{ range $events.ByDate.Reverse }}{{ partial "gallery/album.html" . }}{{ end }}
+              </div>
+            </section>
+          {{ end }}
+        {{ end }}
+      </div>
+      {{ partial "gallery/viewer.html" . }}
+      {{ $script := resources.Get "js/gallery.js" | js.Build (dict "minify" true) | fingerprint }}
+      <script src="{{ $script.RelPermalink }}" defer></script>
+    {{ else }}
+      <p class="gallery-empty">Photos from lab events will appear here.</p>
+    {{ end }}
+  </section>
+{{ end }}
