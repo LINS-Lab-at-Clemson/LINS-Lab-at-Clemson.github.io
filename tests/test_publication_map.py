@@ -1,3 +1,6 @@
+import os
+import shutil
+import subprocess
 import tempfile
 import tomllib
 import unittest
@@ -7,8 +10,90 @@ from unittest.mock import patch
 from scripts import publication_map as atlas
 from scripts import sync_orcid_publications as sync
 
+HUGO = shutil.which(os.environ.get("HUGO_BIN", "hugo"))
+
+
+def build_sample_import(root):
+    """Build the real list and map template from a mixed, offline ORCID import."""
+    repo = Path(__file__).resolve().parents[1]
+    folder = root / "content/publications"
+    folder.mkdir(parents=True)
+    shutil.copy(repo / "content/publications/_index.md", folder)
+    works = [
+        dict(title=title, type=kind, doi="10.1234/" + key, put_code=key, year="2026", journal="Water")
+        for key, title, kind in [
+            ("basin", "Irrigation in the Yakima River Basin", "journal-article"),
+            ("city", "Flood risk in Clemson, South Carolina", "journal-article"),
+            ("unknown", "Methods without a named site", "journal-article"),
+            ("unverified", "Unverified source in Denver, Colorado", "journal-article"),
+            ("editorial", "Annual water outlook in Yilan County", "journal-article"),
+            ("archive", "Archived text in the Columbia River Basin", "journal-article"),
+            ("thesis", "Degree thesis", "dissertation-thesis"),
+            ("preprint", "New preprint", "preprint"),
+        ]
+    ]
+    records = {
+        w["doi"]: {"DOI": w["doi"], "title": [w["title"]], "type": "journal-article",
+                   "ISSN": ["2073-4441"], "container-title": ["Water"], "abstract": "Full abstract."}
+        for w in works if w["type"] == "journal-article"
+    }
+    records["10.1234/archive"]["type"] = "posted-content"
+    records["10.1234/unverified"].update({"ISSN": ["1234-5678"], "container-title": ["Unknown journal"]})
+    city = {"name": "Clemson, South Carolina", "latitude": 34.68, "longitude": -82.84}
+    with patch.object(sync, "get_orcid_token", return_value="test"), \
+            patch.object(sync, "fetch_orcid_works", return_value=works), \
+            patch.object(sync, "fetch_orcid_work_detail", return_value={"type": "journal-article"}), \
+            patch.object(sync, "fetch_crossref", side_effect=records.__getitem__), \
+            patch.object(atlas, "pmc_article", side_effect=lambda doi: {
+                "article_type": "editorial" if doi.endswith("/editorial") else "research-article"
+            }), \
+            patch.object(atlas, "publisher_article", return_value={}), \
+            patch.object(atlas, "geocode", return_value=city), \
+            patch.dict(sync.os.environ, PUBLICATION_REVIEW_FILE=str(root / "review.md")):
+        created = sync.sync("test", folder, False)
+    subprocess.run([HUGO, "--contentDir", str(root / "content"), "--destination", str(root / "public")],
+                   cwd=repo, check=True, stdout=subprocess.DEVNULL)
+    return created
+
 
 class PublicationMapTests(unittest.TestCase):
+    @unittest.skipUnless(HUGO, "Hugo is required for the site integration test")
+    def test_import_builds_only_eligible_publications_and_their_map_data(self):
+        from bs4 import BeautifulSoup
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertEqual(build_sample_import(root), 4)  # Three articles and one hidden draft
+            html = (root / "public/publications/index.html").read_text()
+            items = BeautifulSoup(html, "html.parser").select("[data-publication]")
+            self.assertEqual(len(items), 3)
+            self.assertEqual([item.h2.text for item in items], [
+                "Irrigation in the Yakima River Basin", "Flood risk in Clemson, South Carolina",
+                "Methods without a named site",
+            ])
+            pins = [item.select_one("[data-place]") for item in items]
+            self.assertEqual(pins[0].text, "Yakima River Basin, Washington")
+            self.assertEqual((pins[1]["data-lat"], pins[1]["data-lon"]), ("34.68", "-82.84"))
+            self.assertIsNone(pins[2])
+            self.assertIn("Check location", (root / "review.md").read_text())
+
+    @patch.object(atlas, "read_url")
+    def test_publisher_classification_overrides_journal_metadata(self, read):
+        paper = {"title": "Annual water outlook", "doi": "10.1088/test", "abstract": ""}
+        read.side_effect = [b'{"records":[]}', b"""<meta name="citation_doi" content="10.1088/test">
+            <meta name="citation_article_type" content="Editorial">"""]
+        self.assertEqual(atlas.enrich(paper, "test", Path("unused"), True), "editorial")
+        self.assertNotIn("studies", paper)
+        self.assertNotIn("figure", paper)
+
+    @patch.object(atlas, "figure_file", return_value=None)
+    @patch.object(atlas, "pmc_article")
+    def test_site_map_caption_supplies_missing_study_location(self, article, _):
+        article.return_value = {"figures": [("Fig. 1", "Study area: Yakima River Basin", "map.jpg")]}
+        paper = {"title": "Water limits", "doi": "10.1234/test", "abstract": "An irrigation study."}
+        atlas.enrich(paper, "test", Path("unused"), True)
+        self.assertEqual(paper["studies"], ["yakima"])
+
     def test_specific_geographies_including_multi_site_papers(self):
         for title, expected in [
             ("Irrigation in the Sheridan–6 LEMA", ["sheridan"]),

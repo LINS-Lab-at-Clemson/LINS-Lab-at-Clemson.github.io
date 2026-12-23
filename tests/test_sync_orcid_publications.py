@@ -23,16 +23,31 @@ class PublicationSyncTests(unittest.TestCase):
         self.assertFalse(sync.select_work_summary({"work-summary": others}))
         self.assertEqual(sync.select_work_summary({"work-summary": others + [article]}), article)
 
+    def test_select_journal_version_own_doi_instead_of_related_preprint(self):
+        def identifier(doi, relation):
+            return {"external-id-type": "doi", "external-id-value": doi, "external-id-relationship": relation}
+
+        journal = {"type": "journal-article", "external-ids": {"external-id": [
+            identifier("10.1234/preprint", "version-of"), identifier("10.1234/paper", "self")
+        ]}}
+        group = {"work-summary": [{"type": "journal-article", "display-index": 3}, journal]}
+        self.assertEqual(sync.external_id_value(sync.select_work_summary(group), "doi"), "10.1234/paper")
+
     def test_require_a_matching_journal_doi_and_issn(self):
         doi = "10.1088/test"
         paper = {"DOI": doi, "type": "journal-article", "ISSN": ["2515-7620"],
                  "container-title": ["Environmental Research Communications"], "title": ["Study"]}
         self.assertEqual(sync.journal_issns(doi, paper), {"2515-7620"})
+        published = paper | {"relation": {"has-preprint": [{"id": "10.1234/preprint"}]}}
+        self.assertEqual(sync.journal_issns(doi, published), {"2515-7620"})
         for change in [
             {"DOI": "10.1234/other"}, {"type": "posted-content"}, {"type": "dissertation"},
             {"type": "proceedings-article"}, {"type": "dataset"}, {"ISSN": []},
             {"container-title": ["ESS Open Archive"]}, {"title": ["Editorial: A note"]},
             {"title": ["Correction to: Study"]},
+            {"title": ["Guest editorial: Water"]}, {"title": ["Publisher Correction: Study"]},
+            {"subtype": "preprint"}, {"relation": {"is-preprint-of": [{"id": "10.1234/paper"}]}},
+            {"update-to": [{"type": "correction"}]},
         ]:
             with self.subTest(change=change):
                 self.assertFalse(sync.journal_issns(doi, paper | change))
@@ -48,7 +63,7 @@ class PublicationSyncTests(unittest.TestCase):
                 patch.object(sync, "fetch_orcid_works", return_value=[work]), \
                 patch.object(sync, "fetch_orcid_work_detail", return_value={}), \
                 patch.object(sync, "fetch_crossref", return_value=record), \
-                patch.object(sync.publication_map, "enrich"), \
+                patch.object(sync.publication_map, "enrich", return_value=None), \
                 patch.dict(sync.os.environ, PUBLICATION_REVIEW_FILE=root + "/review.md"):
             papers = Path(root) / "content/publications"
             papers.mkdir(parents=True)

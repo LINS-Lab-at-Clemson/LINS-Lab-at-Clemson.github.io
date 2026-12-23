@@ -1,6 +1,8 @@
 name: Sync publications from ORCID
 
 on:
+  # Pushes made by this workflow with GITHUB_TOKEN do not trigger another run.
+  push:
   schedule:
     # Every Monday at 09:17 UTC (05:17 or 04:17 Eastern, depending on DST).
     - cron: "17 9 * * 1"
@@ -12,7 +14,7 @@ permissions:
 
 concurrency:
   group: orcid-publication-sync
-  cancel-in-progress: false
+  queue: max
 
 jobs:
   sync:
@@ -23,6 +25,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
+          ref: ${{ github.event.repository.default_branch }}
           fetch-depth: 0
 
       - name: Set up Python

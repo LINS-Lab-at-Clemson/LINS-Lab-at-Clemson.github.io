@@ -139,6 +139,9 @@ def nested_value(data: dict[str, Any], *keys: str) -> str:
 def external_id_value(data: dict[str, Any], kind: str) -> str:
     ids = data.get("external-ids") or {}
     for item in ids.get("external-id") or []:
+        # A related DOI may refer to another version, not this work.
+        if item.get("external-id-relationship") not in (None, "self"):
+            continue
         if str(item.get("external-id-type", "")).lower() == kind.lower():
             return clean_text(item.get("external-id-value"))
     return ""
@@ -156,7 +159,7 @@ def select_work_summary(group: dict[str, Any]) -> dict[str, Any]:
         except (TypeError, ValueError):
             return 0
 
-    return max(summaries, key=display_index)
+    return max(summaries, key=lambda s: (bool(external_id_value(s, "doi")), display_index(s)))
 
 
 def fetch_orcid_works(orcid_id: str, token: str) -> list[dict[str, Any]]:
@@ -213,13 +216,19 @@ def journal_issns(doi: str, record: dict[str, Any]) -> set[str]:
     """Require a journal version of record, not just a DOI or an ORCID label."""
     if record.get("type") != "journal-article" or normalize_doi(record.get("DOI") or "") != doi:
         return set()
+    # A journal article may *have* an earlier preprint; never import the reverse.
+    if (record.get("relation") or {}).get("is-preprint-of") or record.get("update-to"):
+        return set()
+    if record.get("subtype") in publication_map.NON_ARTICLES:
+        return set()
     venue = clean_text((record.get("container-title") or [""])[0])
     title = clean_text((record.get("title") or [""])[0])
-    if not venue or re.search(r"\b(?:preprints?|archive|repository|arxiv|ssrn|theses|dissertations?)\b", venue, re.I):
+    if not venue or re.search(r"\b(?:preprints?|archive|repository|arxiv|ssrn|thesis|theses|dissertations?)\b", venue, re.I):
         return set()
     if not title or re.match(
-        r"^(?:editorial|erratum|corrigendum|correction|retraction|retracted|withdrawn|"
-        r"book review|letter to the editor|publisher.s note|expression of concern)\b", title, re.I
+        r"^(?:guest editorial|editorial|erratum|corrigendum|correction|retraction|retracted|withdrawn|"
+        r"book review|letter to the editor|(?:publisher|author)(?:['’]s)? (?:note|correction)|expression of concern|"
+        r"obituary|preface|meeting report|conference abstract|call for papers|preprint)\b", title, re.I
     ):
         return set()
     return {s.upper() for s in record.get("ISSN") or [] if re.fullmatch(r"\d{4}-\d{3}[\dxX]", s)}
@@ -389,7 +398,7 @@ def report_review(path: Path, metadata: dict[str, Any]) -> None:
     locations.extend(place["name"] for place in metadata.get("locations", []))
     with Path(report).open("a", encoding="utf-8") as out:
         if not out.tell():
-            out.write("Weekly ORCID import. Before merging, confirm journal peer review, authors, year, "
+            out.write("ORCID import. Before merging, confirm journal peer review, authors, year, "
                       "abstract, study locations, figure and reuse rights. See developer_Readme.md.\n")
         out.write(f"\n### `{path.name}`\n\n")
         status = "known journal" if metadata["peer_reviewed_journal"] else "**DRAFT: verify this journal before listing**"
@@ -421,12 +430,18 @@ def sync(orcid_id: str, publications_dir: Path, dry_run: bool) -> int:
             print(f"Skip {work['doi']}: no confirmed journal article in Crossref.")
             continue
         detail = fetch_orcid_work_detail(orcid_id, work["put_code"], token)
+        if detail.get("type", "journal-article") != "journal-article":
+            print(f"Skip {work['doi']}: conflicting ORCID work type.")
+            continue
         metadata = publication_metadata(work, detail, crossref)
         metadata["issns"] = sorted(issns)
         metadata["peer_reviewed_journal"] = bool(issns & REVIEWED_ISSNS)
         path = output_path(publications_dir, metadata)
         assets = publications_dir.parent.parent / "assets" / "publications"
-        publication_map.enrich(metadata, path.stem, assets, dry_run)
+        excluded_type = publication_map.enrich(metadata, path.stem, assets, dry_run)
+        if excluded_type:
+            print(f"Skip {work['doi']}: publisher classified it as {excluded_type}.")
+            continue
         content = render_publication(
             metadata, next_weight(publications_dir, metadata["year"])
         )

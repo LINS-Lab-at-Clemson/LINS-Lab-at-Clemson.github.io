@@ -114,10 +114,15 @@ Push to `master` or `main`. The workflow in `.github/workflows/hugo-pages.yml` b
 
 ## ORCID publication synchronization
 
-The `Sync publications from ORCID` GitHub Actions workflow runs each Monday and
-can also be started manually. It reads public works for ORCID iD
-`0000-0002-9464-4696`, enriches DOI metadata through Crossref, and opens or
-updates a review pull request when it finds new publications.
+The `Sync publications from ORCID` GitHub Actions workflow runs on every push
+to any branch or tag, each Monday at 09:17 UTC, and on manual request.
+Runs queue so only one updates the publication branch at a time. The workflow's
+own pushes use `GITHUB_TOKEN` and do not start another sync.
+
+The workflow reads public works for ORCID iD `0000-0002-9464-4696`, enriches
+DOI metadata through Crossref, and opens or updates a review pull request against
+the default branch when it finds new publications. A push to a different branch
+triggers the check without including that branch's edits in the publication PR.
 
 The workflow requires these GitHub Actions repository secrets:
 
@@ -126,12 +131,12 @@ The workflow requires these GitHub Actions repository secrets:
 
 No additional secrets or paid map service are needed.
 
-1. The importer accepts only ORCID journal articles whose DOI matches a Crossref journal article with an ISSN and venue. Non-journal records and common editorial or correction types are skipped. Failed DOI checks can retry on a later run. Existing papers are matched by DOI, ORCID put-code or normalized title. Excluded drafts cannot suppress a later journal version with a different DOI.
+1. The importer requires the journal article's own DOI, a matching Crossref journal article, an ISSN and a venue. It rejects non-journal works, preprint versions, correction notices and other excluded types identified by ORCID, Crossref or publisher metadata. A journal article can still have an earlier preprint. Failed DOI checks can retry on a later run. Existing papers are matched by DOI, ORCID put-code or normalized title. Excluded drafts cannot suppress a later journal version with a different DOI.
 2. The [journal list](data/reviewed_journals.toml) contains the ISSNs of known peer-reviewed journals. A new journal arrives as a **draft**. Verify its peer-review policy and the individual article type, then set `peer_reviewed_journal = true` and `draft = false` on that paper. Add the verified journal's ISSNs to the list to recognize it on subsequent imports. Metadata alone does not certify individual peer review.
-3. The importer retains the Crossref or ORCID abstract. When available, it reads PubMed Central or supported publisher pages (IOP, AGU, Nature) for missing abstracts, study descriptions and figures. It matches known study areas, or checks specific city/region pairs with [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) and GeoNames. It ranks eligible CC BY 4.0 figures by caption, favoring study maps and explanatory diagrams.
+3. The importer retains the Crossref or ORCID abstract. When available, it reads PubMed Central or supported publisher pages (IOP, AGU, Nature) for missing abstracts, study descriptions and figures. It matches known study areas, or checks specific city/region pairs with [Open-Meteo](https://open-meteo.com/en/docs/geocoding-api) and GeoNames. It also checks study-area captions if the article text gives no location. It ranks eligible CC BY 4.0 figures by caption, favoring study maps and explanatory diagrams.
 4. Use the pull request checklist to verify each article, study location, figure, attribution and reuse rights. Correct the files on that branch before merging. Merging updates both views on the next Pages deployment. Later imports do not overwrite reviewed papers.
 
-To check locally with the ORCID credentials already set, use Python 3.12:
+The workflow tests a simulated import against the actual Publications template, including the map data and excluded records. To run that check locally, put Hugo on the executable path (or set `HUGO_BIN` to its path). Only the live dry run requires ORCID credentials. Use Python 3.12:
 
 ```bash
 python3 -m pip install beautifulsoup4==4.14.3

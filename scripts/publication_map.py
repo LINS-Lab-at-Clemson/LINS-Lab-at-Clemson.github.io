@@ -21,6 +21,11 @@ PMC = "https://pmc-oa-opendata.s3.amazonaws.com"
 PMC_ID = "https://pmc.ncbi.nlm.nih.gov/tools/idconv/api/v1/articles/"
 GEOCODE = "https://geocoding-api.open-meteo.com/v1/search"
 AGENT = "LINS-Lab-study-map/1.0 (mailto:chungyl@clemson.edu)"
+NON_ARTICLES = {
+    "abstract", "announcement", "book-review", "conference-abstract", "correction",
+    "dissertation", "editorial", "erratum", "meeting-report", "news", "obituary",
+    "partial-retraction", "preprint", "retraction", "thesis",
+}
 # Never request arbitrary links embedded in a DOI, article, or ORCID record.
 PUBLISHERS = {
     "10.1088": "https://iopscience.iop.org/article/",
@@ -86,6 +91,7 @@ def pmc_article(doi):
     if meta is None or text(meta.find("article-id[@pub-id-type='doi']")).lower() != doi:
         return {}
     result = {"abstract": text(meta.find("abstract")), "sections": [], "figures": []}
+    result["article_type"] = root.get("article-type", "").strip().lower()
     for section in root.findall("./body//sec"):
         if re.search(r"study (?:site|area|region)|case stud", text(section.find("title")), re.I):
             result["sections"].append(text(section.find("p"))[:1400])
@@ -116,6 +122,9 @@ def publisher_article(doi):
         return {}
     abstract = soup.select_one(".wd-jnl-art-abstract, #Abs1-content, .article-section__abstract")
     result = {"abstract": abstract.get_text(" ", strip=True) if abstract else "", "sections": [], "figures": []}
+    article_type = soup.select_one('meta[name="citation_article_type"]')
+    if article_type:
+        result["article_type"] = article_type.get("content", "").strip().lower().replace(" ", "-")
     for head in soup.select("h2,h3,h4"):
         if re.search(r"study (?:site|area|region)|case stud", head.get_text(" ", strip=True), re.I):
             para = head.find_next("p")
@@ -215,19 +224,28 @@ def figure_file(url):
     raise ValueError("Not a supported figure")
 
 
-def enrich(metadata, stem, assets_dir, dry_run):
+def enrich(metadata, stem, assets_dir, dry_run) -> str | None:
+    """Populate map fields, or return an exclusion reason before saving a figure."""
     doi = metadata["doi"].lower()
     article = {}
     if re.fullmatch(r"10\.\d{4,9}/[-a-z0-9._;()/]+", doi) and ".." not in doi:
         article = optional(pmc_article, doi) or {}
-        if not article.get("figures"):
+        if not article.get("figures") and article.get("article_type") not in NON_ARTICLES:
             web = optional(publisher_article, doi) or {}
             if web:
                 article = {**article, **{k: v for k, v in web.items() if v}}
+    if article.get("article_type") in NON_ARTICLES:
+        return article["article_type"]
     if not metadata["abstract"]:
         metadata["abstract"] = re.sub(r"^Abstract\s+", "", article.get("abstract", ""), flags=re.I).strip()
     evidence = "\n".join([metadata["title"], metadata["abstract"], *article.get("sections", [])])
     metadata.update(match_areas(evidence))
+    if not metadata.get("studies") and not metadata.get("locations"):
+        # Some papers name the case study only in the caption of the site map.
+        captions = [caption for _, caption, _ in article.get("figures", [])
+                    if re.search(r"\bstudy (?:area|site|region|location)|\bcase study\b", caption, re.I)]
+        if captions:
+            metadata.update(match_areas("\n".join(captions)))
     choice = choose_figure(article.get("figures", []))
     if choice:
         _, label, caption, url = choice
